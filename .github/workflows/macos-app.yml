@@ -1,0 +1,38 @@
+name: macOS App
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - ".github/workflows/macos-app.yml"
+      - "scripts/package-macos-*"
+      - "scripts/build-macos-app-openal.sh"
+      - "scripts/macos-from-chars-test.py"
+      - "Dependencies/Utility/**"
+  pull_request:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Package and launcher tests (macOS arm64)
+    # macOS 26 has std::from_chars for float, which macos-from-chars-test.py compares against.
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Package stand-in games and run them without the originals
+        run: python3 scripts/package-macos-games-test.py
+
+      - name: Compare the INI float parser with std::from_chars
+        run: python3 scripts/macos-from-chars-test.py
