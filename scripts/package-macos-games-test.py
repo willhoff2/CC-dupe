@@ -89,6 +89,18 @@ class PackageTest(unittest.TestCase):
         compile_c("int main(void) { return 0; }", self.game, target="15.0")
         self.assertTrue(any("needs macOS 15.0" in p for p in packager.problems(self.package())))
 
+    def test_rejects_an_import_older_systems_lack(self):
+        # What the linker leaves behind when one object was compiled for macOS 26.
+        symbol = packager.SYMBOLS_NEWER_THAN_TARGET[0]
+        compile_c(f"int {symbol}(void); int main(void) {{ return {symbol}(); }}", self.game,
+                  "-Wl,-undefined,dynamic_lookup")
+        self.assertTrue(any("does not have" in p for p in packager.problems(self.package())))
+
+    def test_rejects_a_tree_without_games(self):
+        tree = self.package()
+        (tree / "Helpers/game").unlink()
+        self.assertIn("there are no games in Helpers", packager.problems(tree))
+
 
 if __name__ == "__main__":
     if sys.platform != "darwin":
