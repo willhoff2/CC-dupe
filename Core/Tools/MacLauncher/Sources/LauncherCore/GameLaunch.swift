@@ -69,7 +69,7 @@ public struct GameLaunch: Sendable {
     public static func writeSettings(files: GameFiles, detail: DetailLevel?, game: Game,
                                      folders: LauncherFolders) throws {
         try edit(folders.gameSettings) {
-            SettingsFile.setting("STRING_InstallPath", to: files.generals.path + "/",
+            SettingsFile.setting("STRING_InstallPath", to: latin1(bytesOf: files.generals.path + "/"),
                                  section: baseGameSection, separator: "=", in: $0)
         }
         guard let detail else { return }
@@ -80,6 +80,11 @@ public struct GameLaunch: Sendable {
         }
     }
 
+    /// The text whose Latin-1 bytes are the path's UTF-8 bytes, which is what the engine opens.
+    private static func latin1(bytesOf path: String) -> String {
+        String(String.UnicodeScalarView(path.utf8.map { Unicode.Scalar($0) }))
+    }
+
     private static func edit(_ file: URL, _ change: (String) -> String) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
                                                 withIntermediateDirectories: true)
@@ -88,10 +93,8 @@ public struct GameLaunch: Sendable {
         let text = exists ? try String(contentsOf: file, encoding: .isoLatin1) : ""
         let changed = change(text)
         guard changed != text else { return }
-        guard let data = changed.data(using: exists ? .isoLatin1 : .utf8) else {
-            throw LaunchError.unwritablePath(changed)
-        }
-        try data.write(to: file, options: .atomic)
+        // Every scalar came from a byte, so none is above 255.
+        try Data(changed.unicodeScalars.map { UInt8($0.value) }).write(to: file, options: .atomic)
     }
 
     /// Starts the game and returns its process identifier.
@@ -122,6 +125,20 @@ public struct GameLaunch: Sendable {
         return processIdentifier
     }
 
+    /// Whether a game is running from any copy of this app, such as one started before a relaunch.
+    /// Compares the end of the path because macOS may run a downloaded app from a random folder.
+    public static func isRunning(_ game: Game, appName: String) -> Bool {
+        let ending = "/\(appName)/Contents/Helpers/\(game.executableName)"
+        var processIdentifiers = [pid_t](repeating: 0, count: 8192)
+        let count = proc_listallpids(&processIdentifiers,
+                                     Int32(processIdentifiers.count * MemoryLayout<pid_t>.size))
+        return processIdentifiers.prefix(Int(max(count, 0))).contains { processIdentifier in
+            var path = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+            guard proc_pidpath(processIdentifier, &path, UInt32(path.count)) > 0 else { return false }
+            return String(cString: path).hasSuffix(ending)
+        }
+    }
+
     /// How a game's process ended, from waitpid(). Blocks until it does.
     public static func waitForExit(_ processIdentifier: pid_t) -> GameExit {
         var status: Int32 = 0
@@ -142,6 +159,5 @@ public enum GameExit: Equatable, Sendable {
 
 public enum LaunchError: Error, Equatable {
     case gameNotInstalled(Game)
-    case unwritablePath(String)
     case couldNotStart(String)
 }

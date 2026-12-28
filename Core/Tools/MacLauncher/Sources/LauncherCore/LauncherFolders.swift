@@ -18,6 +18,8 @@ public struct LauncherFolders: Sendable {
     public var downloadedGame: URL { launcher.appending(path: "Zero Hour") }
     public var steamCmd: URL { launcher.appending(path: "SteamCMD") }
     public var downloadScript: URL { launcher.appending(path: "Download Game Files.command") }
+    /// The download script holds a lock on this file for as long as it runs.
+    public var downloadLock: URL { launcher.appending(path: "Download.lock") }
     public var gameSettings: URL { launcher.appending(path: "Registry.ini") }
 
     public func options(for game: Game) -> URL {

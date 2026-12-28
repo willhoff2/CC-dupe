@@ -14,7 +14,10 @@ final class LauncherModel {
 
     private(set) var files: GameFiles?
     private(set) var download = SteamDownload.Progress.notStarted
+    private(set) var isDownloadRunning = false
     private(set) var isPreparingDownload = false
+    /// Why the chosen folder or the finished download cannot be played.
+    private(set) var filesProblem: String?
     private(set) var runningGame: Game?
     var errorMessage: String?
 
@@ -29,6 +32,7 @@ final class LauncherModel {
     private let defaults: UserDefaults
     private let steam: SteamDownload
     private let appContents: URL
+    private var isWatchingGame = false
 
     init(folders: LauncherFolders = .standard, defaults: UserDefaults = .standard,
          appContents: URL = Bundle.main.bundleURL.appending(path: "Contents")) {
@@ -46,6 +50,8 @@ final class LauncherModel {
                 FileManager.default.fileExists(atPath: folders.options(for: $0).path)
             }
             detail = hasPlayed ? nil : .high
+            // Saved now: after the first game this Mac counts as having played.
+            defaults.set(detail?.rawValue ?? "", forKey: DefaultsKey.detail)
         }
         refresh()
     }
@@ -53,12 +59,30 @@ final class LauncherModel {
     /// Looks for the game files again: the folder the player chose, else the Steam download.
     func refresh() {
         download = steam.progress()
+        isDownloadRunning = steam.isRunning()
+        files = nil
+        filesProblem = nil
         if let chosen = defaults.string(forKey: DefaultsKey.gameFolder) {
-            files = try? GameFiles.find(in: URL(filePath: chosen))
-        } else if download == .finished {
-            files = try? GameFiles.find(in: folders.downloadedGame)
-        } else {
-            files = nil
+            find(in: URL(filePath: chosen), advice: "Choose the folder again, or download the game.")
+        } else if download == .finished && !isDownloadRunning {
+            find(in: folders.downloadedGame,
+                 advice: "Press Download from Steam to check and repair the download.")
+        }
+    }
+
+    private func find(in folder: URL, advice: String) {
+        do throws(GameFiles.Problem) {
+            files = try GameFiles.find(in: folder)
+        } catch {
+            filesProblem = "\(folder.path) cannot be used. \(describe(error)) \(advice)"
+        }
+    }
+
+    /// Notices a game that was started before the launcher was quit and reopened.
+    func refreshRunningGame() {
+        guard !isWatchingGame else { return }
+        runningGame = Game.allCases.first {
+            GameLaunch.isRunning($0, appName: Bundle.main.bundleURL.lastPathComponent)
         }
     }
 
@@ -89,6 +113,7 @@ final class LauncherModel {
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         do throws(GameFiles.Problem) {
             files = try GameFiles.find(in: folder)
+            filesProblem = nil
             defaults.set(folder.path, forKey: DefaultsKey.gameFolder)
         } catch {
             errorMessage = describe(error)
@@ -96,7 +121,8 @@ final class LauncherModel {
     }
 
     func play(_ game: Game) {
-        guard let files, let screen = NSScreen.main ?? NSScreen.screens.first else { return }
+        refreshRunningGame()
+        guard canPlay(game), let files, let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         let options = LaunchOptions(fullscreen: fullscreen, skipIntro: skipIntro, detail: detail,
                                     screenWidth: Int(screen.frame.width),
                                     screenHeight: Int(screen.frame.height))
@@ -107,6 +133,7 @@ final class LauncherModel {
             try GameLaunch.writeSettings(files: files, detail: detail, game: game, folders: folders)
             let processIdentifier = try launch.start()
             runningGame = game
+            isWatchingGame = true
             Task { await bringToFront(processIdentifier) }
             Task { await waitForExit(of: launch, processIdentifier) }
         } catch {
@@ -130,6 +157,7 @@ final class LauncherModel {
     private func waitForExit(of launch: GameLaunch, _ processIdentifier: pid_t) async {
         let exit = await Task.detached { GameLaunch.waitForExit(processIdentifier) }.value
         runningGame = nil
+        isWatchingGame = false
         if case .failed(let reason) = exit {
             errorMessage = "\(launch.game.title) stopped unexpectedly (\(reason)). "
                 + "Its log is at \(launch.log.path)."
@@ -149,11 +177,13 @@ final class LauncherModel {
                 + "The Steam version has them."
         case GameFiles.Problem.pathTooLong:
             "The path to that folder is too long for the game. Move it somewhere shorter."
-        case SteamDownload.Failure.notEnoughSpace(let available):
-            "The download needs \(gigabytes(SteamDownload.requiredBytes)) of free space. This Mac "
+        case SteamDownload.Failure.alreadyRunning:
+            "A download is already running. Look for its Terminal window."
+        case SteamDownload.Failure.notEnoughSpace(let needed, let available):
+            "The download needs \(gigabytes(needed)) of free space. This Mac "
                 + "has \(gigabytes(available))."
         case SteamDownload.Failure.steamCmdUnavailable(let reason):
-            "SteamCMD could not be downloaded from Valve: \(reason)."
+            "SteamCMD could not be downloaded from Valve. \(reason)"
         case SteamDownload.Failure.steamCmdNotFromValve:
             "The SteamCMD download was not signed by Valve, so it was deleted. Try again on a "
                 + "network you trust."

@@ -26,6 +26,7 @@ struct LauncherView: View {
             // Terminal does the download, so its progress has to be read back from disk.
             while !Task.isCancelled {
                 if model.files == nil { model.refresh() }
+                model.refreshRunningGame()
                 try? await Task.sleep(for: .seconds(2))
             }
         }
@@ -97,16 +98,23 @@ private struct GetFilesView: View {
                 + "Valve’s own program, never to this app.")
             step(4, "Wait for the download, about 3 GB. The Play buttons turn on when it is done.")
 
+            if let problem = model.filesProblem {
+                Label(problem, systemImage: "exclamationmark.triangle.fill")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if case .downloading(let fraction) = model.download {
+                let percent = fraction.formatted(.percent.precision(.fractionLength(0)))
                 ProgressView(value: fraction) {
-                    Text("Downloading: \(fraction.formatted(.percent.precision(.fractionLength(0))))")
+                    Text(model.isDownloadRunning
+                        ? "Downloading: \(percent)"
+                        : "Stopped at \(percent). Press Download from Steam to carry on.")
                 }
             }
             HStack {
                 Button("Download from Steam") {
                     Task { await model.downloadFromSteam() }
                 }
-                .disabled(model.isPreparingDownload)
+                .disabled(model.isPreparingDownload || model.isDownloadRunning)
                 if model.isPreparingDownload { ProgressView().controlSize(.small) }
                 Spacer()
                 Button("I Have the Files…", action: model.chooseFolder)

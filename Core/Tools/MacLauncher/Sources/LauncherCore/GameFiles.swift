@@ -14,11 +14,12 @@ public struct GameFiles: Equatable, Sendable {
 
     static let baseGameFolderName = "ZH_Generals"
     static let generalsArchives = [
-        "Audio.big", "INI.big", "Maps.big", "Terrain.big", "Textures.big", "W3D.big", "Window.big",
+        "Audio.big", "English.big", "INI.big", "Maps.big", "Music.big", "Speech.big", "Terrain.big",
+        "Textures.big", "W3D.big", "Window.big",
     ]
     static let zeroHourArchives = [
-        "AudioZH.big", "INIZH.big", "MapsZH.big", "TerrainZH.big", "TexturesZH.big", "W3DZH.big",
-        "WindowZH.big",
+        "AudioZH.big", "EnglishZH.big", "INIZH.big", "MapsZH.big", "MusicZH.big", "SpeechZH.big",
+        "TerrainZH.big", "TexturesZH.big", "W3DZH.big", "WindowZH.big",
     ]
 
     public enum Problem: Error, Equatable {

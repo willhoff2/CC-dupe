@@ -29,13 +29,15 @@ You need
    keeps you signed in on this Mac, as Steam does.
 
    Already have the files? Click "I Have the Files" and choose the Zero Hour
-   folder. Files from a Windows PC work.
+   folder. Files from a Windows PC work if they are the English version.
 
 3. PLAY
    Click Generals or Zero Hour. Quit a game with Command-Q.
 
 IF SOMETHING GOES WRONG
   "No subscription"      That Steam account does not own Zero Hour.
+  "Invalid Password"     Click Download from Steam and sign in again. Use the name
+                         you sign in with, not your display name.
   The download stopped   Click Download from Steam again. It carries on.
   The game closes        The log is in your Library folder, under
                          Logs/Generals Launcher.

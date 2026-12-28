@@ -7,12 +7,14 @@ public enum SettingsFile {
                                separator: String, in text: String) -> String {
         var lines = text.isEmpty ? [] : text.components(separatedBy: "\n")
         if lines.last == "" { lines.removeLast() }
-        let newLine = key + separator + value
+        // A file copied from Windows ends its lines with \r\n; splitting leaves the \r.
+        let lineEnd = lines.first?.hasSuffix("\r") == true ? "\r" : ""
+        let newLine = key + separator + value + lineEnd
 
         var sectionStart = 0
         if let section {
             guard let header = lines.firstIndex(where: { isHeader($0, named: section) }) else {
-                return (lines + ["[\(section)]", newLine, ""]).joined(separator: "\n")
+                return (lines + ["[\(section)]" + lineEnd, newLine, ""]).joined(separator: "\n")
             }
             sectionStart = header + 1
         }
@@ -46,6 +48,6 @@ public enum SettingsFile {
     }
 
     private static func isHeader(_ line: String, named section: String) -> Bool {
-        line.trimmingCharacters(in: .whitespaces).lowercased() == "[\(section)]".lowercased()
+        line.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "[\(section)]".lowercased()
     }
 }
