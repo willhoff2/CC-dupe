@@ -30,7 +30,7 @@ python3 scripts/package-macos-games.py --zerohour build/native-app-zerohour \
 ```
 
 The last command also checks the result: no path that exists only here, no missing library, nothing
-that needs a macOS later than 14, arm64 code, and a valid ad-hoc signature.
+that needs a macOS later than 14 or imports the one libc++ function 14 lacks, arm64 code, and a valid ad-hoc signature.
 `--check <tree>` repeats that on an existing tree.
 
 ## INI decimals before macOS 26
@@ -39,7 +39,8 @@ Apple's libc++ has `std::from_chars` for `float` only from macOS 26, so `INI.cpp
 for 14. `Dependencies/Utility/Utility/charconv_compat.h` parses with `strtof_l()` there. Every unit
 statistic goes through it, so it must return the same bits, or replays would go out of sync.
 `scripts/macos-from-chars-test.py` compares the two on 44 edge cases and 3,000,000 random decimals:
-value, error code and stopping point. 0 differences. Other platforms still use `std::from_chars`.
+value, error code and stopping point. 0 differences. Text such as `nan(1)` is the exception: the NaN's
+payload bits can differ. Other platforms still use `std::from_chars`.
 
 ## Measured on 2026-12-27 (M1 Pro, macOS 26.6.1, screen locked)
 
@@ -50,5 +51,9 @@ value, error code and stopping point. 0 differences. Other platforms still use `
 | Packaged, with `/opt/homebrew`, `/usr/local` and the repository denied by `sandbox-exec` | still running after 35 s | still running after 35 s |
 | Same, before the shaders were packaged | "cannot read SPIR-V module", exits | not reached |
 
-**Not verified:** a Mac running macOS 14 or 15, any other Mac, and the picture on screen, because
+An independent review compared every system function the app imports with Apple's macOS 14.0 and 15.0
+SDKs. None is missing on either, apart from optional ones that are checked for at run time. The
+package and launcher tests also run on macOS 15 in CI, with stand-ins for the games.
+
+**Not verified:** the games themselves on a Mac running macOS 14 or 15, any other Mac, and the picture on screen, because
 the screen was locked.

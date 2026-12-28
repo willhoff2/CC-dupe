@@ -36,13 +36,40 @@ SYSTEM_PREFIXES = ("/usr/lib/", "/System/Library/")
 BUNDLED_PREFIXES = ("@executable_path/../Frameworks/", "@loader_path/")
 DEFAULT_OPENAL = REPO_ROOT / "build/macos-app-libs/openal/lib/libopenal.1.dylib"
 DEFAULT_MOLTENVK = pathlib.Path("/opt/homebrew/opt/molten-vk/lib/libMoltenVK.dylib")
+MOLTENVK_VERSION = "1.4.2"
+# Only macOS 26's libc++ has these. A binary that imports one links for 14 with just a warning.
+SYMBOLS_NEWER_THAN_TARGET = ("__from_chars_floating_point",)
+OPENAL_SOURCE = REPO_ROOT / "build/macos-app-libs/openal-src"
+FFMPEG_BUILD = REPO_ROOT / "build/docker/_deps/ffmpeg-build"
 LICENSES = {
     "Game-GPLv3.md": REPO_ROOT / "LICENSE.md",
-    "OpenAL-Soft-LGPLv2.txt": REPO_ROOT / "build/macos-app-libs/openal-src/COPYING",
-    "OpenAL-Soft-PFFFT.txt": REPO_ROOT / "build/macos-app-libs/openal-src/LICENSE-pffft",
-    "FFmpeg-LGPLv2.1.txt": REPO_ROOT / "build/docker/_deps/ffmpeg-build/COPYING.LGPLv2.1",
+    "OpenAL-Soft-LGPLv2.txt": OPENAL_SOURCE / "COPYING",
+    "OpenAL-Soft-BSD-3-Clause.txt": OPENAL_SOURCE / "BSD-3Clause",
+    "OpenAL-Soft-PFFFT.txt": OPENAL_SOURCE / "LICENSE-pffft",
+    "FFmpeg-LGPLv2.1.txt": FFMPEG_BUILD / "COPYING.LGPLv2.1",
     "MoltenVK-Apache-2.0.txt": pathlib.Path("/opt/homebrew/opt/molten-vk/LICENSE"),
+    "GameSpy-BSD-3-Clause.txt": REPO_ROOT / "build/docker/_deps/gamespy-src/LICENSE",
+    "MoltenVK-cereal-BSD-3-Clause.txt": REPO_ROOT / "resources/licenses/cereal-BSD-3-Clause.txt",
 }
+SOURCES = """\
+Where to get the source of what this app contains.
+
+Generals and Zero Hour (GPLv3), and the launcher
+    https://github.com/willhoff2/CC-dupe
+FFmpeg {ffmpeg} (LGPL 2.1 or later), in libavcodec, libavformat, libavutil, libswresample and
+libswscale
+    https://github.com/FFmpeg/FFmpeg/tree/n{ffmpeg}
+    Built by scripts/ci/fetch-probe-deps.sh in the game's repository.
+OpenAL Soft, commit {openal} (LGPL 2 or later), in libopenal
+    https://github.com/kcat/openal-soft/tree/{openal}
+    Built by scripts/build-macos-app-openal.sh in the game's repository.
+MoltenVK {moltenvk} (Apache 2.0), in libMoltenVK
+    https://github.com/KhronosGroup/MoltenVK/tree/v{moltenvk}
+    As built by Homebrew.
+
+The libraries are separate files in Contents/Frameworks, so you can replace them with your own
+builds. Sign the app again afterwards: codesign --force --sign - "Generals Launcher.app"
+"""
 
 
 def run(*command):
@@ -83,7 +110,12 @@ def mach_o_files(tree):
 def problems(tree):
     """Everything that would stop the tree running on another Mac, as sentences."""
     found = []
+    if not list((tree / "Helpers").iterdir()):
+        found.append("there are no games in Helpers")
     for binary in mach_o_files(tree):
+        imports = run("nm", "-u", binary)
+        found += [f"{binary.name} imports {symbol}, which macOS {DEPLOYMENT_TARGET} does not have"
+                  for symbol in SYMBOLS_NEWER_THAN_TARGET if symbol in imports]
         for name in dependencies(binary):
             bundled = next((name[len(prefix):] for prefix in BUNDLED_PREFIXES
                             if name.startswith(prefix)), None)
@@ -153,6 +185,10 @@ def copy_licenses(out):
     licenses.mkdir(parents=True)
     for name, source in LICENSES.items():
         shutil.copyfile(source, licenses / name)
+    (licenses / "SOURCES.txt").write_text(SOURCES.format(
+        ffmpeg=(FFMPEG_BUILD / "RELEASE").read_text().strip(),
+        openal=run("git", "-C", OPENAL_SOURCE, "rev-parse", "HEAD").strip(),
+        moltenvk=MOLTENVK_VERSION))
 
 
 def report(tree):
@@ -182,6 +218,9 @@ def main():
     if args.out.exists():
         sys.exit(f"{args.out} already exists; remove it or choose another --out")
 
+    if MOLTENVK_VERSION.encode() not in args.moltenvk.read_bytes():
+        sys.exit(f"{args.moltenvk} is not MoltenVK {MOLTENVK_VERSION}, the version tested; test "
+                 "the new one, then change MOLTENVK_VERSION")
     build_dirs = {"zerohour": args.zerohour, "generals": args.generals}
     package({name: build_dir / "native_strict_link" for name, build_dir in build_dirs.items()},
             {"libopenal.1.dylib": args.openal, "libvulkan.1.dylib": args.moltenvk}, args.out)
