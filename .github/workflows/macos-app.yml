@@ -21,6 +21,7 @@ on:
       - "scripts/build-macos-app-openal.sh"
       - "scripts/macos-from-chars-test.py"
       - "Dependencies/Utility/**"
+      - "Core/Tools/MacLauncher/**"
   workflow_dispatch:
 
 concurrency:
