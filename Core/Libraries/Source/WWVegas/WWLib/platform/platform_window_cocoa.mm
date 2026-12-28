@@ -831,13 +831,20 @@ void Confine_Cursor(WindowState * state, int & x, int & y)
 void Translate_Text(WindowState * state, NSEvent * event, unsigned int time_ms)
 {
 	// A Command combination is a shortcut; Windows sends no WM_CHAR for one either.
-	if (([event modifierFlags] & NSEventModifierFlagCommand) != 0) return;
+	const NSEventModifierFlags flags = [event modifierFlags];
+	if ((flags & NSEventModifierFlagCommand) != 0) return;
+	// AppKit gives Ctrl+1 the character '1'; Windows gives it none. Ctrl with Option is AltGr.
+	const bool control_shortcut =
+		(flags & NSEventModifierFlagControl) != 0 && (flags & NSEventModifierFlagOption) == 0;
 	NSString * characters = [event characters];
 	for (NSUInteger i = 0; i < [characters length]; ++i) {
 		unichar unit = [characters characterAtIndex:i];
 		// Skip the private-use area AppKit puts the function/arrow keys in: those are
 		// delivered as key events, not as text.
 		if (unit >= 0xF700 && unit <= 0xF8FF) continue;
+		if (control_shortcut && unit >= 0x20) continue;
+		// Keypad Enter (key 0x4C) is U+0003, as Ctrl+C is; Windows sends '\r' for both Enter keys.
+		if (unit == NSEnterCharacter && [event keyCode] == 0x4C) unit = '\r';
 		if (unit < 0x20 && unit != '\r' && unit != '\t' && unit != 0x08) continue;
 		// The Backspace key's character here; it is delivered as a key event.
 		if (unit == 0x7F) continue;

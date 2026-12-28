@@ -11,7 +11,9 @@ Every text box in both games was affected.
 
 **Fix.** `PlatformWindowHost` delivers `WINDOW_EVENT_TEXT` the way `IMEManager`'s `WM_CHAR` case does.
 The Cocoa backend no longer reports two things as text, because the gadget appends whatever it is
-sent: the Backspace key, whose AppKit character is 0x7F, and Command combinations.
+sent: the Backspace key, whose AppKit character is 0x7F, and Command combinations. Nor does it report
+Ctrl+digit, which AppKit gives a character and Windows does not. The keypad's Enter key arrives as
+`\r`, as on Windows, so it submits.
 
 ## Measured on 2026-12-27 (M1 Pro, macOS 26.6.1)
 
@@ -31,4 +33,6 @@ both were reported as text.
 **Not verified:** the save dialog itself, and a hand on the keyboard. The screen was locked, so the key-routing test's own run skips; its new cases were run
 from a copy without the wait for focus.
 
-**Not covered:** dead keys and input methods, which need `NSTextInputClient`.
+**Not covered:** dead keys and input methods, which need `NSTextInputClient`; emoji, which arrive as two
+halves; Enter on the SDL2 backend, whose text events never carry it. No CI test covers
+`PlatformWindowHost`'s half, which only the probe exercises.

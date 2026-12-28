@@ -367,6 +367,20 @@ bool Run_Mode(const char * mode_name, bool fullscreen, bool engine_placement)
 		Post_Key(ns_window, NSEventTypeKeyUp, 0x08, 'c', NSEventModifierFlagCommand);
 		Check(!Has_Event(Drain(window), WINDOW_EVENT_TEXT), "Cmd-C: no WINDOW_EVENT_TEXT");
 	}
+	{
+		Post_Key(ns_window, NSEventTypeKeyDown, 0x12, '1', NSEventModifierFlagControl);
+		Post_Key(ns_window, NSEventTypeKeyUp, 0x12, '1', NSEventModifierFlagControl);
+		Check(!Has_Event(Drain(window), WINDOW_EVENT_TEXT), "Ctrl-1: no WINDOW_EVENT_TEXT");
+	}
+	{
+		Post_Key(ns_window, NSEventTypeKeyDown, 0x4C, NSEnterCharacter, 0);
+		Post_Key(ns_window, NSEventTypeKeyUp, 0x4C, NSEnterCharacter, 0);
+		bool submitted = false;
+		for (const WindowEvent & event : Drain(window)) {
+			submitted |= event.Type == WINDOW_EVENT_TEXT && event.Character == '\r';
+		}
+		Check(submitted, "Keypad Enter: WINDOW_EVENT_TEXT '\\r'");
+	}
 
 	{
 		const int unhandled_before = TheUnhandledKeyCount;
