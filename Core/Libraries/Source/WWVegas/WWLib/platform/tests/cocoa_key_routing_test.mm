@@ -353,6 +353,21 @@ bool Run_Mode(const char * mode_name, bool fullscreen, bool engine_placement)
 		Check(text_a, "A: WINDOW_EVENT_TEXT 'a' still queued");
 	}
 
+	// The text entry gadgets append every character they are sent, so a key that edits or commands
+	// must not also arrive as text. AppKit gives the Backspace key the character 0x7F.
+	{
+		Post_Key(ns_window, NSEventTypeKeyDown, 0x33, 0x7F, 0);
+		Post_Key(ns_window, NSEventTypeKeyUp, 0x33, 0x7F, 0);
+		const std::vector<WindowEvent> events = Drain(window);
+		Check(Has_Key_Event(events, WINDOW_EVENT_KEY_DOWN, 0x0E), "Backspace: KEY_DOWN queued");
+		Check(!Has_Event(events, WINDOW_EVENT_TEXT), "Backspace: no WINDOW_EVENT_TEXT");
+	}
+	{
+		Post_Key(ns_window, NSEventTypeKeyDown, 0x08, 'c', NSEventModifierFlagCommand);
+		Post_Key(ns_window, NSEventTypeKeyUp, 0x08, 'c', NSEventModifierFlagCommand);
+		Check(!Has_Event(Drain(window), WINDOW_EVENT_TEXT), "Cmd-C: no WINDOW_EVENT_TEXT");
+	}
+
 	{
 		const int unhandled_before = TheUnhandledKeyCount;
 		Post_Key(ns_window, NSEventTypeKeyDown, 0x0C, 'q', NSEventModifierFlagCommand);

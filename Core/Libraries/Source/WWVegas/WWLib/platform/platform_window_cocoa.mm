@@ -830,6 +830,8 @@ void Confine_Cursor(WindowState * state, int & x, int & y)
 
 void Translate_Text(WindowState * state, NSEvent * event, unsigned int time_ms)
 {
+	// A Command combination is a shortcut; Windows sends no WM_CHAR for one either.
+	if (([event modifierFlags] & NSEventModifierFlagCommand) != 0) return;
 	NSString * characters = [event characters];
 	for (NSUInteger i = 0; i < [characters length]; ++i) {
 		unichar unit = [characters characterAtIndex:i];
@@ -837,6 +839,8 @@ void Translate_Text(WindowState * state, NSEvent * event, unsigned int time_ms)
 		// delivered as key events, not as text.
 		if (unit >= 0xF700 && unit <= 0xF8FF) continue;
 		if (unit < 0x20 && unit != '\r' && unit != '\t' && unit != 0x08) continue;
+		// The Backspace key's character here; it is delivered as a key event.
+		if (unit == 0x7F) continue;
 		WindowEvent out;
 		out.Type = WINDOW_EVENT_TEXT;
 		out.Character = unit;
