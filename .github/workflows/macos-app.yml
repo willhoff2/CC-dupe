@@ -6,7 +6,7 @@ permissions:
 on:
   push:
     branches: [main]
-    paths: &paths
+    paths:
       - ".github/workflows/macos-app.yml"
       - "scripts/package-macos-*"
       - "scripts/build-macos-app-openal.sh"
@@ -15,7 +15,12 @@ on:
       - "Core/Tools/MacLauncher/**"
   pull_request:
     branches: [main]
-    paths: *paths
+    paths:
+      - ".github/workflows/macos-app.yml"
+      - "scripts/package-macos-*"
+      - "scripts/build-macos-app-openal.sh"
+      - "scripts/macos-from-chars-test.py"
+      - "Dependencies/Utility/**"
   workflow_dispatch:
 
 concurrency:
