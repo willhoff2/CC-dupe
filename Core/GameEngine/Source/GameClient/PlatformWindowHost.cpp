@@ -35,6 +35,9 @@
 #include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
 #include "Common/MessageStream.h"
+#include "GameClient/GameWindow.h"
+#include "GameClient/GameWindowManager.h"
+#include "GameClient/IMEManager.h"
 #include "GameClient/Keyboard.h"
 #include "GameClient/Mouse.h"
 
@@ -154,6 +157,18 @@ void setActive(Bool active)
 	}
 }
 
+// IMEManager::serviceIMEMessage()'s WM_CHAR case. The text entry gadget with the focus attaches
+// itself to the IME manager, on a platform without an input method too.
+void deliverCharacter(UnsignedInt character)
+{
+	GameWindow *textEntry = TheIMEManager != nullptr ? TheIMEManager->getWindow() : nullptr;
+	if (textEntry == nullptr)
+		return;
+
+	if (character >= 32 || character == '\r')
+		TheWindowManager->winSendInputMsg(textEntry, GWM_IME_CHAR, character, 0);
+}
+
 void handleEvent(const WWPlatform::WindowEvent & event)
 {
 	switch (event.Type)
@@ -237,9 +252,11 @@ void handleEvent(const WWPlatform::WindowEvent & event)
 				TheMouse->onCursorMovedOutside();
 			break;
 
-		// WINDOW_EVENT_TEXT has no consumer yet: the character that IMEManager and the layout
-		// dependent part of Keyboard.cpp need is the IME slice, not this one.
+		// ------------------------------------------------------------------------ WM_CHAR
 		case WWPlatform::WINDOW_EVENT_TEXT:
+			deliverCharacter(event.Character);
+			break;
+
 		case WWPlatform::WINDOW_EVENT_NONE:
 		default:
 			break;
