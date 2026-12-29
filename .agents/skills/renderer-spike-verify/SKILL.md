@@ -90,6 +90,13 @@ takes keyboard focus while it runs:
 python3 scripts/macos-cocoa-key-routing-test.py --require-display
 ```
 
+Typing into a real text box of the running game (`docs/porting/text-entry.md` has the setup; it works
+on a locked screen):
+
+```sh
+python3 scripts/macos-text-entry-probe.py --run-dir <run dir> --executable zh --out /tmp/text.json
+```
+
 The SDL2 backend's half of the same clock check, which the `window-seam-linux` job runs under Xvfb
 (it needs `libsdl2-dev`, a loadable `libvulkan` and an X server, or `xvfb-run`):
 

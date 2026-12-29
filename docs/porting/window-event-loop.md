@@ -448,7 +448,8 @@ have.
 | `WM_POWERBROADCAST` | no | suspend/resume acknowledgement. Not reproduced; a deferred item, not a stub |
 | `WM_PAINT`, `WM_ERASEBKGND` | no | the pre-W3D loading splash (`gLoadScreenBitmap`, `BitBlt`). Deliberately dropped: it needs GDI, it stops as soon as W3D initialises (`gDoPaint = false`), and the native window simply starts black |
 | `WM_DEVICECHANGE` | no | already `#if 0` in `WinMain.cpp` |
-| `WM_IME_*` (44 refs) | no | `TheIMEManager->serviceIMEMessage()` runs before the switch and is untouched. `WINDOW_EVENT_TEXT` is deliberately a no-op case: macOS IME is `NSTextInputClient`, which is its own slice |
+| `WM_CHAR` | yes | `WINDOW_EVENT_TEXT` -> `GWM_IME_CHAR` to the focused text entry gadget, as `IMEManager` does on Windows (`text-entry.md`) |
+| `WM_IME_*` (44 refs) | no | `TheIMEManager->serviceIMEMessage()` runs before the switch and is untouched. macOS IME is `NSTextInputClient`, which is its own slice |
 | `DEBUG_WINDOWS_MESSAGES` tracing (`messageToString`, ~130 `WM_*` names) | no | Windows-only debug aid, left where it is. It is most of `WinMain.cpp`'s 217 `WM_*` references |
 
 What this costs, stated once: **`DispatchMessage`'s re-entrancy is gone.** On Windows `WndProc`
