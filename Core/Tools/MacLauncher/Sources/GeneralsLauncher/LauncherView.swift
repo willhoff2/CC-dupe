@@ -79,7 +79,8 @@ private struct OptionsView: View {
                 Label("Game files installed", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Change…", action: model.chooseFolder)
+                Button("Change…") { Task { await model.chooseFolder() } }
+                    .disabled(model.isChoosingFolder)
             }
         }
     }
@@ -117,7 +118,8 @@ private struct GetFilesView: View {
                 .disabled(model.isPreparingDownload || model.isDownloadRunning)
                 if model.isPreparingDownload { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("I Have the Files…", action: model.chooseFolder)
+                Button("I Have the Files…") { Task { await model.chooseFolder() } }
+                    .disabled(model.isChoosingFolder)
             }
         }
     }

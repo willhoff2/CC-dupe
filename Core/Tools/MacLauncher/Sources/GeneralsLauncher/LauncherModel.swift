@@ -16,6 +16,7 @@ final class LauncherModel {
     private(set) var download = SteamDownload.Progress.notStarted
     private(set) var isDownloadRunning = false
     private(set) var isPreparingDownload = false
+    private(set) var isChoosingFolder = false
     /// Why the chosen folder or the finished download cannot be played.
     private(set) var filesProblem: String?
     private(set) var runningGame: Game?
@@ -104,13 +105,17 @@ final class LauncherModel {
         }
     }
 
-    func chooseFolder() {
+    func chooseFolder() async {
+        isChoosingFolder = true
+        defer { isChoosingFolder = false }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.message = "Choose the Command & Conquer Generals Zero Hour folder."
         panel.prompt = "Use This Folder"
-        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        panel.directoryURL = .homeDirectory
+        // runModal() would block SwiftUI in the middle of the button's action while the panel is open.
+        guard await panel.begin() == .OK, let folder = panel.url else { return }
         do throws(GameFiles.Problem) {
             files = try GameFiles.find(in: folder)
             filesProblem = nil
