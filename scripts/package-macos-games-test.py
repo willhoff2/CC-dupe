@@ -63,6 +63,19 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(sorted(path.name for path in (moved / "Frameworks").iterdir()),
                          ["libdriver.dylib", "libinner.dylib", "libouter.dylib"])
 
+    def test_removes_the_builders_home_folder(self):
+        path = pathlib.Path.home() / "code/game.c"
+        compile_c(f'#include <stdio.h>\nint main(void) {{ puts("{path}"); return 0; }}', self.game,
+                  "-g")
+        self.assertIn(str(path).encode(), self.game.read_bytes())
+        tree = self.package()
+        self.assertEqual(packager.problems(tree), [])
+        printed = subprocess.run([tree / "Helpers/game"], capture_output=True, text=True).stdout
+        self.assertEqual(len(printed.strip()), len(str(path)))
+        self.assertTrue(printed.strip().endswith("x/code/game.c"))
+        shutil.copy2(self.game, tree / "Helpers/game")
+        self.assertTrue(any("home folder" in p for p in packager.problems(tree)))
+
     def test_rejects_an_unpackaged_binary(self):
         tree = self.package()
         shutil.copy2(self.game, tree / "Helpers/game")

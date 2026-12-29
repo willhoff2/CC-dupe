@@ -33,6 +33,10 @@ The last command also checks the result: no path that exists only here, no missi
 that needs a macOS later than 14 or imports the one libc++ function 14 lacks, arm64 code, and a valid ad-hoc signature.
 `--check <tree>` repeats that on an existing tree.
 
+The packager also strips debug symbols and replaces the builder's user name with `x`s in the source
+paths that error messages hold, and the check rejects a binary that still has the home folder's path.
+Debug a crash with the unstripped `native_strict_link` in the build directory.
+
 ## INI decimals before macOS 26
 
 Apple's libc++ has `std::from_chars` for `float` only from macOS 26, so `INI.cpp` did not compile
