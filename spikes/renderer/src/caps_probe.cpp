@@ -7,7 +7,8 @@
 // Every D3DFMT_* / feature listed here was taken from docs/porting/renderer-surface.md
 // or measured out of the engine with tools/d3d8-surface-scan.py.
 
-#define VK_ENABLE_BETA_EXTENSIONS
+#include "portability_subset.h"
+
 #include <vulkan/vulkan.h>
 
 #include <cstdio>
@@ -159,8 +160,8 @@ int main() {
 
 	// --- core features the engine's D3D8 usage needs --------------------------
 	VkPhysicalDeviceFeatures2 features2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
-	VkPhysicalDevicePortabilitySubsetFeaturesKHR subset{
-	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR};
+	PortabilitySubsetFeatures subset{};
+	subset.sType = kPortabilitySubsetFeaturesType;
 	if (has_subset) features2.pNext = &subset;
 	vkGetPhysicalDeviceFeatures2(gpu, &features2);
 	const VkPhysicalDeviceFeatures& f = features2.features;

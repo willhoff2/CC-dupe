@@ -9,6 +9,7 @@
 // depth-stencil readback, DXT decode, device-lost handling, or multiple streams.
 
 #include "png_write.h"
+#include "portability_subset.h"
 #include "render_backend.h"
 #include "state_translate.h"
 
@@ -537,6 +538,9 @@ private:
 	    VkDebugUtilsMessageSeverityFlagBitsEXT severity,
 	    VkDebugUtilsMessageTypeFlagsEXT, const VkDebugUtilsMessengerCallbackDataEXT* data,
 	    void* user) {
+		if (data->pMessage != nullptr && Is_Unknown_Portability_Subset_Message(data->pMessage)) {
+			return VK_FALSE;
+		}
 		auto* self = static_cast<VulkanBackend*>(user);
 		if (self != nullptr) ++self->validation_messages_;
 		std::fprintf(stderr, "[vk %s] %s\n",
@@ -970,32 +974,6 @@ bool Instance_Extension_Available(const char* name) {
 	}
 	return false;
 }
-
-// VK_KHR_portability_subset is a provisional extension, so its structures only
-// exist in vulkan_beta.h behind VK_ENABLE_BETA_EXTENSIONS, which not every SDK
-// ships. Declaring the one structure the backend reads keeps the Linux and macOS
-// builds on the same headers. Field order is the extension's, and must stay so.
-struct PortabilitySubsetFeatures {
-	VkStructureType sType;
-	void* pNext;
-	VkBool32 constantAlphaColorBlendFactors;
-	VkBool32 events;
-	VkBool32 imageViewFormatReinterpretation;
-	VkBool32 imageViewFormatSwizzle;
-	VkBool32 imageView2DOn3DImage;
-	VkBool32 multisampleArrayImage;
-	VkBool32 mutableComparisonSamplers;
-	VkBool32 pointPolygons;
-	VkBool32 samplerMipLodBias;
-	VkBool32 separateStencilMaskRef;
-	VkBool32 shaderSampleRateInterpolationFunctions;
-	VkBool32 tessellationIsolines;
-	VkBool32 tessellationPointMode;
-	VkBool32 triangleFans;
-	VkBool32 vertexAttributeAccessBeyondStride;
-};
-constexpr VkStructureType kPortabilitySubsetFeaturesType =
-    static_cast<VkStructureType>(1000163000); // VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR
 
 bool Device_Extension_Available(VkPhysicalDevice device, const char* name) {
 	uint32_t count = 0;

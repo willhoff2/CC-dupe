@@ -30,6 +30,7 @@ alpha-blended screen-space quad (`D3DFVF_XYZRHW | D3DFVF_DIFFUSE`, no texture,
 | `shaders/fixedfunc.vert` | vertex stage, including the `D3DFVF_XYZRHW` pretransformed path Vulkan has no equivalent for |
 | `shaders/fixedfunc.frag` | the `SetTextureStageState` combiner cascade, interpreted at runtime from a uniform block |
 | `src/main.cpp` | driver. Issues the calls in the engine's order, then proves the result by readback |
+| `src/portability_subset.h` | the `VK_KHR_portability_subset` features struct, which newer Vulkan headers no longer define, and the filter for the two messages newer validation layers print about it |
 | `src/caps_probe.cpp` | `zh-caps-probe`: formats, features and limits, queried. No rendering |
 | `src/feature_probe.cpp` | `zh-feature-probe`: nine rendered cases (DXT, stencil, render targets, depth, blending, two stages, dynamic buffers), each asserted by reading pixels back |
 | `src/fixedfunc_tests.cpp` | `zh-fixedfunc-tests`: 50 pixel assertions over the measured fixed-function subset — the whole cascade, FVF, transforms, lighting, fog, raster state and texture formats |
