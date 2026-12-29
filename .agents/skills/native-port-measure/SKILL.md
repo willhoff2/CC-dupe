@@ -377,3 +377,13 @@ tree.
 - Opt-in backends (`probe.OPTIONAL_BACKENDS`, currently the SDL2 window backend) are excluded from
   both the probe and the native build. If only one of the two excludes them, their denominators
   drift apart and the native-build gate reports a denominator change that means nothing.
+
+## The packaged macOS games
+
+`docs/porting/macos-app-package.md` has the build. These two run in `macos-app.yml` and need no game
+data; the second needs macOS 26 to have something to compare with:
+
+```sh
+python3 scripts/package-macos-games-test.py
+python3 scripts/macos-from-chars-test.py
+```

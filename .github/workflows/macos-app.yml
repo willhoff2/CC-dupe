@@ -1,0 +1,48 @@
+name: macOS App
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/macos-app.yml"
+      - "scripts/package-macos-*"
+      - "scripts/build-macos-app-openal.sh"
+      - "scripts/macos-from-chars-test.py"
+      - "Dependencies/Utility/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/macos-app.yml"
+      - "scripts/package-macos-*"
+      - "scripts/build-macos-app-openal.sh"
+      - "scripts/macos-from-chars-test.py"
+      - "Dependencies/Utility/**"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Package and launcher tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Package stand-in games and run them without the originals
+        run: python3 scripts/package-macos-games-test.py
+
+      # Only macOS 26 has the std::from_chars for float that this compares against.
+      - name: Compare the INI float parser with std::from_chars
+        if: matrix.os == 'macos-26'
+        run: python3 scripts/macos-from-chars-test.py

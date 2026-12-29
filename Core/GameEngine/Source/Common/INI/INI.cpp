@@ -66,7 +66,7 @@
 #endif
 
 #if USE_STD_FROM_CHARS_PARSING
-#include <charconv>
+#include <Utility/charconv_compat.h>
 #include <string_view>
 #include <type_traits>
 #endif
@@ -1615,7 +1615,7 @@ Type scanType(std::string_view token)
 
 	// Unlike sscanf, std::from_chars cannot parse "-" as unsigned integer.
 	std::conditional_t<std::is_integral_v<Type>, Int64, Type> result{};
-	const auto [ptr, ec] = std::from_chars(token.data(), token.data() + token.size(), result);
+	const auto [ptr, ec] = charconv_compat::from_chars(token.data(), token.data() + token.size(), result);
 
 	if (ec != std::errc{})
 	{
