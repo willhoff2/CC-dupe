@@ -107,6 +107,15 @@ def mach_o_files(tree):
     return sorted([*(tree / "Helpers").iterdir(), *(tree / "Frameworks").iterdir()])
 
 
+def remove_builder_paths(binary):
+    """Drop debug symbols and blank the builder's user name in the paths that remain, such as
+    __FILE__ in error messages. The length is kept, so nothing moves. Sign the file afterwards."""
+    run("strip", "-S", binary)
+    home = str(pathlib.Path.home())
+    blanked = f"{pathlib.PurePath(home).parent}/{'x' * len(pathlib.PurePath(home).name)}"
+    binary.write_bytes(binary.read_bytes().replace(home.encode(), blanked.encode()))
+
+
 def problems(tree):
     """Everything that would stop the tree running on another Mac, as sentences."""
     found = []
@@ -123,6 +132,8 @@ def problems(tree):
                 found.append(f"{binary.name} loads {name}, which only exists on this machine")
             elif bundled is not None and not (tree / "Frameworks" / bundled).is_file():
                 found.append(f"{binary.name} loads {bundled}, which is not in the tree")
+        if str(pathlib.Path.home()).encode() in binary.read_bytes():
+            found.append(f"{binary.name} contains the path of your home folder")
         minimum = minimum_macos(binary)
         if minimum is None or version_tuple(minimum) > version_tuple(DEPLOYMENT_TARGET):
             found.append(f"{binary.name} needs macOS {minimum}, later than {DEPLOYMENT_TARGET}")
@@ -163,7 +174,9 @@ def package(games, replacements, out):
             changes += ["-id", "@rpath/" + binary.name]
         if changes:
             run("install_name_tool", *changes, binary)
-        # install_name_tool invalidates the signature, and Apple Silicon runs nothing unsigned.
+        # After the load commands above, which also hold the builder's paths.
+        remove_builder_paths(binary)
+        # All of that invalidates the signature, and Apple Silicon runs nothing unsigned.
         run("codesign", "--force", "--sign", "-", binary)
 
 

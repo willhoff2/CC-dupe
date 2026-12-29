@@ -87,6 +87,7 @@ def main():
     shutil.copytree(args.games, contents)
     (contents / "MacOS").mkdir()
     shutil.copy2(binaries / EXECUTABLE, contents / "MacOS" / EXECUTABLE)
+    games.remove_builder_paths(contents / "MacOS" / EXECUTABLE)
     build_icon(contents / "Resources", args.out)
     (contents / "Info.plist").write_bytes(
         plistlib.dumps(info_plist(args.version, games.DEPLOYMENT_TARGET)))
