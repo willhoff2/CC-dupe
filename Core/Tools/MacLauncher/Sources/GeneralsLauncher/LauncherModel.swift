@@ -10,17 +10,34 @@ final class LauncherModel {
         static let fullscreen = "fullscreen"
         static let skipIntro = "skipIntro"
         static let detail = "detail"
+        static let steamAccount = "steamAccount"
+        static let hidesGuideAtLaunch = "hidesGuideAtLaunch"
     }
 
     private(set) var files: GameFiles?
     private(set) var download = SteamDownload.Progress.notStarted
     private(set) var isDownloadRunning = false
+    private(set) var downloadStage = DownloadStage.notRunning
     private(set) var isPreparingDownload = false
     private(set) var isChoosingFolder = false
     /// Why the chosen folder or the finished download cannot be played.
     private(set) var filesProblem: String?
     private(set) var runningGame: Game?
     var errorMessage: String?
+    var isShowingGuide: Bool
+    var hidesGuideAtLaunch: Bool {
+        didSet { defaults.set(hidesGuideAtLaunch, forKey: DefaultsKey.hidesGuideAtLaunch) }
+    }
+    /// The name only. SteamCMD asks for the password.
+    var steamAccount: String {
+        didSet { defaults.set(steamAccount, forKey: DefaultsKey.steamAccount) }
+    }
+    var canDownload: Bool {
+        SteamDownload.isAccountName(trimmedSteamAccount) && !isPreparingDownload && !isDownloadRunning
+    }
+    private var trimmedSteamAccount: String {
+        steamAccount.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     var fullscreen: Bool { didSet { defaults.set(fullscreen, forKey: DefaultsKey.fullscreen) } }
     var skipIntro: Bool { didSet { defaults.set(skipIntro, forKey: DefaultsKey.skipIntro) } }
@@ -34,6 +51,7 @@ final class LauncherModel {
     private let steam: SteamDownload
     private let appContents: URL
     private var isWatchingGame = false
+    private var terminalOpenedAt: Date?
 
     init(folders: LauncherFolders = .standard, defaults: UserDefaults = .standard,
          appContents: URL = Bundle.main.bundleURL.appending(path: "Contents")) {
@@ -43,6 +61,10 @@ final class LauncherModel {
         steam = SteamDownload(folders: folders)
         fullscreen = defaults.object(forKey: DefaultsKey.fullscreen) as? Bool ?? true
         skipIntro = defaults.bool(forKey: DefaultsKey.skipIntro)
+        steamAccount = defaults.string(forKey: DefaultsKey.steamAccount) ?? ""
+        let hidesGuide = defaults.bool(forKey: DefaultsKey.hidesGuideAtLaunch)
+        hidesGuideAtLaunch = hidesGuide
+        isShowingGuide = !hidesGuide
         if let saved = defaults.string(forKey: DefaultsKey.detail) {
             detail = DetailLevel(rawValue: saved)
         } else {
@@ -61,6 +83,11 @@ final class LauncherModel {
     func refresh() {
         download = steam.progress()
         isDownloadRunning = steam.isRunning()
+        defer {
+            let justOpened = terminalOpenedAt.map { Date.now.timeIntervalSince($0) < 10 } ?? false
+            downloadStage = DownloadStage(progress: download, isRunning: isDownloadRunning,
+                                          justOpened: justOpened, hasFiles: files != nil)
+        }
         files = nil
         filesProblem = nil
         if let chosen = defaults.string(forKey: DefaultsKey.gameFolder) {
@@ -91,17 +118,23 @@ final class LauncherModel {
         runningGame == nil && files?.folder(for: game) != nil
     }
 
-    func downloadFromSteam() async {
+    /// Whether the Terminal window opened.
+    func downloadFromSteam() async -> Bool {
         isPreparingDownload = true
         defer { isPreparingDownload = false }
         do {
-            let script = try await steam.prepare()
+            let script = try await steam.prepare(account: trimmedSteamAccount)
             defaults.removeObject(forKey: DefaultsKey.gameFolder)
-            if !NSWorkspace.shared.open(script) {
+            guard NSWorkspace.shared.open(script) else {
                 errorMessage = "Terminal could not be opened."
+                return false
             }
+            terminalOpenedAt = .now
+            refresh()
+            return true
         } catch {
             errorMessage = describe(error)
+            return false
         }
     }
 
@@ -184,6 +217,8 @@ final class LauncherModel {
             "The path to that folder is too long for the game. Move it somewhere shorter."
         case SteamDownload.Failure.alreadyRunning:
             "A download is already running. Look for its Terminal window."
+        case SteamDownload.Failure.invalidAccountName:
+            "That does not look like a Steam account name."
         case SteamDownload.Failure.notEnoughSpace(let needed, let available):
             "The download needs \(gigabytes(needed)) of free space. This Mac "
                 + "has \(gigabytes(available))."

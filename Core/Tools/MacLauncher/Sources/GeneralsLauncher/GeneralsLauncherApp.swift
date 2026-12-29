@@ -11,6 +11,11 @@ struct GeneralsLauncherApp: App {
             LauncherView(model: model)
         }
         .windowResizability(.contentSize)
+        .commands {
+            CommandGroup(replacing: .help) {
+                Button("Setup Guide") { model.isShowingGuide = true }
+            }
+        }
     }
 }
 

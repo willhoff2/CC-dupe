@@ -19,6 +19,7 @@ struct LauncherView: View {
             } else {
                 OptionsView(model: model)
             }
+            Button("Setup Guide") { model.isShowingGuide = true }.buttonStyle(.link)
         }
         .padding(20)
         .frame(width: 480)
@@ -30,19 +31,25 @@ struct LauncherView: View {
                 try? await Task.sleep(for: .seconds(2))
             }
         }
-        .alert("Something went wrong", isPresented: hasError) {
+        .sheet(isPresented: $model.isShowingGuide) { SetupGuideView(model: model) }
+        .errorAlert(model, isActive: !model.isShowingGuide)
+    }
+}
+
+extension View {
+    /// A window cannot show an alert while its sheet is open, so whichever is in front shows it.
+    func errorAlert(_ model: LauncherModel, isActive: Bool) -> some View {
+        let hasError = Binding(get: { isActive && model.errorMessage != nil },
+                               set: { if !$0 { model.errorMessage = nil } })
+        return alert("Something went wrong", isPresented: hasError) {
             Button("OK") {}
         } message: {
             Text(model.errorMessage ?? "")
         }
     }
-
-    private var hasError: Binding<Bool> {
-        Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
-    }
 }
 
-private struct PlayButton: View {
+struct PlayButton: View {
     let game: Game
     let isRunning: Bool
     let action: () -> Void
@@ -92,13 +99,15 @@ private struct GetFilesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Get the game files").font(.headline)
-            step(1, "Own Zero Hour on Steam. It includes Generals. "
-                + "[See it on Steam](\(SteamDownload.storePage.absoluteString))")
-            step(2, "Quit Steam if it is open, then press Download. A Terminal window opens.")
-            step(3, "Type your Steam account name, password and Steam Guard code there. They go to "
-                + "Valve’s own program, never to this app.")
-            step(4, "Wait for the download, about 3 GB. The Play buttons turn on when it is done.")
-
+            HStack {
+                Text("New here?").foregroundStyle(.secondary)
+                Button("Set Up Step by Step") { model.isShowingGuide = true }
+            }
+            TextField("Steam account name", text: $model.steamAccount,
+                      prompt: Text("Steam account name (not your email)"))
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .disabled(model.isDownloadRunning)
             if let problem = model.filesProblem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
                     .fixedSize(horizontal: false, vertical: true)
@@ -113,21 +122,14 @@ private struct GetFilesView: View {
             }
             HStack {
                 Button("Download from Steam") {
-                    Task { await model.downloadFromSteam() }
+                    Task { _ = await model.downloadFromSteam() }
                 }
-                .disabled(model.isPreparingDownload || model.isDownloadRunning)
+                .disabled(!model.canDownload)
                 if model.isPreparingDownload { ProgressView().controlSize(.small) }
                 Spacer()
                 Button("I Have the Files…") { Task { await model.chooseFolder() } }
                     .disabled(model.isChoosingFolder)
             }
-        }
-    }
-
-    private func step(_ number: Int, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("\(number).").monospacedDigit().foregroundStyle(.secondary)
-            Text(LocalizedStringKey(text)).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
