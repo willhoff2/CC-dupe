@@ -16,7 +16,8 @@
 //
 // Deliberately standalone: this must be able to fail without taking the spike down with it.
 
-#define VK_ENABLE_BETA_EXTENSIONS
+#include "portability_subset.h"
+
 #include <vulkan/vulkan.h>
 
 #include <cmath>
@@ -121,6 +122,9 @@ VKAPI_ATTR VkBool32 VKAPI_CALL Debug_Callback(VkDebugUtilsMessageSeverityFlagBit
                                               VkDebugUtilsMessageTypeFlagsEXT,
                                               const VkDebugUtilsMessengerCallbackDataEXT* data,
                                               void* user) {
+	if (data->pMessage != nullptr && Is_Unknown_Portability_Subset_Message(data->pMessage)) {
+		return VK_FALSE;
+	}
 	auto* count = static_cast<uint32_t*>(user);
 	++(*count);
 	std::fprintf(stderr, "  [validation] %s\n", data->pMessage);

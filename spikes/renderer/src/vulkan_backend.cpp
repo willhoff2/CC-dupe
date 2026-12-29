@@ -538,6 +538,9 @@ private:
 	    VkDebugUtilsMessageSeverityFlagBitsEXT severity,
 	    VkDebugUtilsMessageTypeFlagsEXT, const VkDebugUtilsMessengerCallbackDataEXT* data,
 	    void* user) {
+		if (data->pMessage != nullptr && Is_Unknown_Portability_Subset_Message(data->pMessage)) {
+			return VK_FALSE;
+		}
 		auto* self = static_cast<VulkanBackend*>(user);
 		if (self != nullptr) ++self->validation_messages_;
 		std::fprintf(stderr, "[vk %s] %s\n",
