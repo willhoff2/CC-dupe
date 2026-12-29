@@ -387,3 +387,10 @@ data; the second needs macOS 26 to have something to compare with:
 python3 scripts/package-macos-games-test.py
 python3 scripts/macos-from-chars-test.py
 ```
+
+The launcher (`docs/porting/macos-launcher.md`), in the same workflow:
+
+```sh
+swift test --package-path Core/Tools/MacLauncher
+python3 scripts/package-macos-app.py --games build/macos-games --out build/macos-app
+```
