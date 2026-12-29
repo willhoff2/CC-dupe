@@ -245,7 +245,7 @@ final class LauncherCoreTests: XCTestCase {
 
     /// Runs the real script with a stand-in SteamCMD that asks for one restart, as the real one does
     /// after updating itself, and then prints its arguments.
-    private func runScript(typing input: String, steamCmdExit: Int32) throws -> String {
+    private func runScript(account: String, steamCmdExit: Int32) throws -> String {
         let awkwardName = "\(steamCmdExit) It's \"here\" $HOME"
         let awkward = LauncherFolders(applicationSupport: root.appending(path: awkwardName),
                                       logs: root)
@@ -260,36 +260,49 @@ final class LauncherCoreTests: XCTestCase {
         }
         """, to: awkward.steamCmd.appending(path: "steamcmd"))
         let script = root.appending(path: "download.command")
-        try SteamDownload(folders: awkward).script().write(to: script, atomically: true,
-                                                           encoding: .utf8)
+        try SteamDownload(folders: awkward).script(account: account)
+            .write(to: script, atomically: true, encoding: .utf8)
         let shell = Process()
         shell.executableURL = URL(filePath: "/bin/bash")
         shell.arguments = [script.path]
         shell.environment = ["TERM": "dumb", "PATH": "/usr/bin:/bin:/usr/sbin"]
-        let output = Pipe(), typed = Pipe()
+        let output = Pipe()
         shell.standardOutput = output
         shell.standardError = FileHandle.nullDevice
-        shell.standardInput = typed
+        shell.standardInput = FileHandle.nullDevice
         try shell.run()
-        typed.fileHandleForWriting.write(Data(input.utf8))
-        try typed.fileHandleForWriting.close()
         let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         shell.waitUntilExit()
         return text.replacingOccurrences(of: awkward.downloadedGame.path, with: "GAME")
     }
 
     func testScriptSignsInAndDownloadsTheWindowsFiles() throws {
-        let output = try runScript(typing: "+quit\nplayer_1\n", steamCmdExit: 0)
-        XCTAssertTrue(output.contains("does not look like a Steam account name"))
+        let output = try runScript(account: "player_1", steamCmdExit: 0)
+        XCTAssertTrue(output.contains("Signing in as player_1."))
         XCTAssertTrue(output.contains(
             "<+@sSteamCmdForcePlatformType><windows><+force_install_dir><GAME>"
                 + "<+login><player_1><+app_update><2732960><validate><+quit>"), output)
         XCTAssertTrue(output.contains("Done."))
     }
 
+    func testAccountNamesThatCouldBeCommandsAreRefused() async throws {
+        for name in ["player_1", "a.b-c", "old@example.com"] {
+            XCTAssertTrue(SteamDownload.isAccountName(name), name)
+        }
+        for name in ["", "+quit", "-x", "a b", "a'b", "$(id)", "a\n+quit", "a\n"] {
+            XCTAssertFalse(SteamDownload.isAccountName(name), name)
+        }
+        do {
+            _ = try await SteamDownload(folders: folders).prepare(account: "+quit")
+            XCTFail("a command was accepted")
+        } catch {
+            XCTAssertEqual(error as? SteamDownload.Failure, .invalidAccountName)
+        }
+    }
+
     func testScriptExplainsFailures() throws {
-        XCTAssertTrue(try runScript(typing: "player\n", steamCmdExit: 8)
+        XCTAssertTrue(try runScript(account: "player", steamCmdExit: 8)
             .contains("does not own Zero Hour"))
-        XCTAssertTrue(try runScript(typing: "player\n", steamCmdExit: 5).contains("SteamCMD code 5"))
+        XCTAssertTrue(try runScript(account: "player", steamCmdExit: 5).contains("SteamCMD code 5"))
     }
 }

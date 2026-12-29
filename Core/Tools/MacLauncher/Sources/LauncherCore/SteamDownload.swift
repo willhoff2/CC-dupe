@@ -29,6 +29,7 @@ public struct SteamDownload: Sendable {
 
     public enum Failure: Error, Equatable {
         case alreadyRunning
+        case invalidAccountName
         case notEnoughSpace(neededBytes: Int64, availableBytes: Int64)
         case steamCmdUnavailable(String)
         case steamCmdNotFromValve
@@ -42,6 +43,11 @@ public struct SteamDownload: Sendable {
             return .notStarted
         }
         return Self.progress(manifest: text)
+    }
+
+    /// Allows only what a Steam account name can hold, so that it cannot be read as a command.
+    public static func isAccountName(_ text: String) -> Bool {
+        text.range(of: #"\A[A-Za-z0-9_.@][A-Za-z0-9_.@-]*\z"#, options: .regularExpression) != nil
     }
 
     /// Whether the script is still running in Terminal. The lock goes away with its last process.
@@ -82,7 +88,8 @@ public struct SteamDownload: Sendable {
     }
 
     /// Fetches SteamCMD if needed and writes the script to open in Terminal.
-    public func prepare() async throws -> URL {
+    public func prepare(account: String) async throws -> URL {
+        guard Self.isAccountName(account) else { throw Failure.invalidAccountName }
         guard !isRunning() else { throw Failure.alreadyRunning }
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: folders.launcher, withIntermediateDirectories: true)
@@ -96,7 +103,7 @@ public struct SteamDownload: Sendable {
         if try !Self.isFromValve(folders.steamCmd.appending(path: "steamcmd")) {
             try await installSteamCmd()
         }
-        try script().write(to: folders.downloadScript, atomically: true, encoding: .utf8)
+        try script(account: account).write(to: folders.downloadScript, atomically: true, encoding: .utf8)
         try fileManager.setAttributes([.posixPermissions: 0o700],
                                       ofItemAtPath: folders.downloadScript.path)
         return folders.downloadScript
@@ -151,7 +158,7 @@ public struct SteamDownload: Sendable {
     }
 
     /// What Terminal runs. SteamCMD asks for the password and the Steam Guard code itself.
-    func script() -> String {
+    func script(account: String) -> String {
         """
         #!/bin/bash
         # Written by Generals Launcher. Downloads Zero Hour (which includes Generals) from Steam.
@@ -166,20 +173,15 @@ public struct SteamDownload: Sendable {
         clear
         echo "Download Command & Conquer Generals and Zero Hour from Steam"
         echo
-        echo "Sign in with the Steam account that owns Zero Hour. Valve's SteamCMD asks for your"
-        echo "password and Steam Guard code; Generals Launcher never sees them. Nothing appears"
-        echo "while you type the password. That is normal."
+        echo "Signing in as \(account)."
+        echo "Valve's SteamCMD asks for your password and Steam Guard code; Generals Launcher never"
+        echo "sees them. Nothing appears while you type the password. That is normal."
         echo
         # Valve's first download is an Intel program that then updates itself to Apple silicon.
         if ! file steamcmd | grep -q arm64 && ! arch -x86_64 /usr/bin/true 2>/dev/null; then
             echo "SteamCMD needs Apple's Rosetta to start the first time. Installing it now."
             softwareupdate --install-rosetta || exit 1
         fi
-        while true; do
-            read -r -p "Steam account name (not your email or display name): " account || exit 1
-            [[ "$account" =~ ^[A-Za-z0-9_.@-]+$ ]] && break
-            echo "That does not look like a Steam account name."
-        done
         # What Valve's own steamcmd.sh does, which is not signed: 42 asks for a restart.
         export DYLD_LIBRARY_PATH="$PWD" DYLD_FRAMEWORK_PATH="$PWD"
         ulimit -n 2048
@@ -187,7 +189,7 @@ public struct SteamDownload: Sendable {
         while [ $status -eq 42 ]; do
             ./steamcmd +@sSteamCmdForcePlatformType windows \\
                 +force_install_dir \(Self.shellQuoted(folders.downloadedGame.path)) \\
-                +login "$account" +app_update \(Self.appIdentifier) validate +quit
+                +login \(Self.shellQuoted(account)) +app_update \(Self.appIdentifier) validate +quit
             status=$?
         done
         echo

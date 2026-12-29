@@ -8,6 +8,10 @@ none of EA's files. The design is in
 [`../superpowers/specs/2026-12-27-macos-launcher-design.md`](../superpowers/specs/2026-12-27-macos-launcher-design.md).
 The player's guide is `Core/Tools/MacLauncher/Resources/How to Play.txt`.
 
+The setup guide opens with the app until the player turns it off, and again from **Setup Guide** or the
+Help menu. The text file covers what comes before the app opens. The player types their Steam account
+name in the launcher, which remembers it; SteamCMD asks for the password in Terminal.
+
 ## Build and share
 
 After the steps in `macos-app-package.md`:
@@ -52,7 +56,7 @@ Zero Hour for the refusal.
 
 ## Tested
 
-- `swift test --package-path Core/Tools/MacLauncher`: 17 tests, including the download script run
+- `swift test --package-path Core/Tools/MacLauncher`: 18 tests, including the download script run
   against a stand-in SteamCMD.
 - On 2026-12-28 the launcher's script ran the real SteamCMD, signed in anonymously: it updated itself,
   restarted, and was refused Zero Hour with the message a non-owner sees.

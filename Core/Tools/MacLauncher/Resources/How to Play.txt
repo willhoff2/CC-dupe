@@ -14,34 +14,17 @@ You need
    d. Next to "Generals Launcher" click Open Anyway, and confirm.
    After that it opens normally.
 
-2. GET THE GAME FILES
-   a. Quit Steam if it is open.
-   b. In Generals Launcher, click Download from Steam. A Terminal window opens.
-      If macOS says it is from an unidentified developer, allow it as in step 1.
-   c. If it offers to install Rosetta, agree. SteamCMD needs it to start.
-   d. Type your Steam account name (what you sign in with, not your display name)
-      and press Return.
-   e. Type your password and press Return. Nothing appears while you type.
-   f. Approve the sign-in in the Steam app on your phone, or type the code
-      Steam sends you.
-   g. Wait for "Done". It downloads about 3 GB.
-   Your password goes only to SteamCMD, which is Valve's own program. SteamCMD
-   keeps you signed in on this Mac, as Steam does.
-
-   Already have the files? Click "I Have the Files" and choose the Zero Hour
-   folder. Files from a Windows PC work if they are the English version.
-
-3. PLAY
-   Click Generals or Zero Hour. Quit a game with Command-Q.
+2. FOLLOW THE SETUP GUIDE
+   It opens with the app and walks you through downloading the game files with
+   your own Steam account, and playing. You can turn it off there. To see it
+   again, click Setup Guide.
 
 IF SOMETHING GOES WRONG
+  "Invalid Password"     Check the account name in the launcher, then click
+                         Download from Steam and sign in again.
   "No subscription"      That Steam account does not own Zero Hour.
-  "Invalid Password"     Click Download from Steam and sign in again. Use the name
-                         you sign in with, not your display name.
-  The download stopped   Click Download from Steam again. It carries on.
-  The game closes        The log is in your Library folder, under
+  A game closes          Its log is in your Library folder, under
                          Logs/Generals Launcher.
-  The intro looks wrong  Known problem. Turn on Skip intro videos.
   A constant crackle     Known problem on some Macs. No fix yet.
 
 Online multiplayer is not included. Saves are in your Library folder, under
