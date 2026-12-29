@@ -56,7 +56,7 @@ Zero Hour for the refusal.
 
 ## Tested
 
-- `swift test --package-path Core/Tools/MacLauncher`: 18 tests, including the download script run
+- `swift test --package-path Core/Tools/MacLauncher`: 19 tests, including the download script run
   against a stand-in SteamCMD.
 - On 2026-12-28 the launcher's script ran the real SteamCMD, signed in anonymously: it updated itself,
   restarted, and was refused Zero Hour with the message a non-owner sees.

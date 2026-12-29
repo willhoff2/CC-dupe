@@ -17,6 +17,7 @@ final class LauncherModel {
     private(set) var files: GameFiles?
     private(set) var download = SteamDownload.Progress.notStarted
     private(set) var isDownloadRunning = false
+    private(set) var downloadStage = DownloadStage.notRunning
     private(set) var isPreparingDownload = false
     private(set) var isChoosingFolder = false
     /// Why the chosen folder or the finished download cannot be played.
@@ -50,6 +51,7 @@ final class LauncherModel {
     private let steam: SteamDownload
     private let appContents: URL
     private var isWatchingGame = false
+    private var terminalOpenedAt: Date?
 
     init(folders: LauncherFolders = .standard, defaults: UserDefaults = .standard,
          appContents: URL = Bundle.main.bundleURL.appending(path: "Contents")) {
@@ -81,6 +83,11 @@ final class LauncherModel {
     func refresh() {
         download = steam.progress()
         isDownloadRunning = steam.isRunning()
+        defer {
+            let justOpened = terminalOpenedAt.map { Date.now.timeIntervalSince($0) < 10 } ?? false
+            downloadStage = DownloadStage(progress: download, isRunning: isDownloadRunning,
+                                          justOpened: justOpened, hasFiles: files != nil)
+        }
         files = nil
         filesProblem = nil
         if let chosen = defaults.string(forKey: DefaultsKey.gameFolder) {
@@ -111,17 +118,23 @@ final class LauncherModel {
         runningGame == nil && files?.folder(for: game) != nil
     }
 
-    func downloadFromSteam() async {
+    /// Whether the Terminal window opened.
+    func downloadFromSteam() async -> Bool {
         isPreparingDownload = true
         defer { isPreparingDownload = false }
         do {
             let script = try await steam.prepare(account: trimmedSteamAccount)
             defaults.removeObject(forKey: DefaultsKey.gameFolder)
-            if !NSWorkspace.shared.open(script) {
+            guard NSWorkspace.shared.open(script) else {
                 errorMessage = "Terminal could not be opened."
+                return false
             }
+            terminalOpenedAt = .now
+            refresh()
+            return true
         } catch {
             errorMessage = describe(error)
+            return false
         }
     }
 

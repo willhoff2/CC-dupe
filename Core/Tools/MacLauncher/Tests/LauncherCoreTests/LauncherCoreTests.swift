@@ -196,6 +196,20 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertEqual(SteamDownload(folders: folders).progress(), .notStarted)
     }
 
+    func testDownloadStageSaysWhatThePlayerIsWaitingFor() {
+        func stage(_ progress: SteamDownload.Progress, running: Bool = false, opened: Bool = false,
+                   files: Bool = false) -> DownloadStage {
+            DownloadStage(progress: progress, isRunning: running, justOpened: opened, hasFiles: files)
+        }
+        XCTAssertEqual(stage(.notStarted), .notRunning)
+        XCTAssertEqual(stage(.notStarted, opened: true), .signingIn)
+        XCTAssertEqual(stage(.notStarted, running: true), .signingIn)
+        XCTAssertEqual(stage(.downloading(fraction: 0.4), running: true), .downloading(fraction: 0.4))
+        XCTAssertEqual(stage(.downloading(fraction: 0.4)), .stopped(fraction: 0.4))
+        XCTAssertEqual(stage(.finished, running: true), .checking)
+        XCTAssertEqual(stage(.finished, files: true), .ready)
+    }
+
     func testOnlyValvesSignatureIsAccepted() throws {
         XCTAssertFalse(try SteamDownload.isFromValve(URL(filePath: "/bin/ls")))
         XCTAssertFalse(try SteamDownload.isFromValve(root.appending(path: "missing")))

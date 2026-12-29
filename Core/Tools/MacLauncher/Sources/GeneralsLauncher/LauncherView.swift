@@ -32,19 +32,24 @@ struct LauncherView: View {
             }
         }
         .sheet(isPresented: $model.isShowingGuide) { SetupGuideView(model: model) }
-        .alert("Something went wrong", isPresented: hasError) {
+        .errorAlert(model, isActive: !model.isShowingGuide)
+    }
+}
+
+extension View {
+    /// A window cannot show an alert while its sheet is open, so whichever is in front shows it.
+    func errorAlert(_ model: LauncherModel, isActive: Bool) -> some View {
+        let hasError = Binding(get: { isActive && model.errorMessage != nil },
+                               set: { if !$0 { model.errorMessage = nil } })
+        return alert("Something went wrong", isPresented: hasError) {
             Button("OK") {}
         } message: {
             Text(model.errorMessage ?? "")
         }
     }
-
-    private var hasError: Binding<Bool> {
-        Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
-    }
 }
 
-private struct PlayButton: View {
+struct PlayButton: View {
     let game: Game
     let isRunning: Bool
     let action: () -> Void
@@ -94,7 +99,10 @@ private struct GetFilesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Get the game files").font(.headline)
-            Text("New here? The setup guide walks you through it.").foregroundStyle(.secondary)
+            HStack {
+                Text("New here?").foregroundStyle(.secondary)
+                Button("Set Up Step by Step") { model.isShowingGuide = true }
+            }
             TextField("Steam account name", text: $model.steamAccount,
                       prompt: Text("Steam account name (not your email)"))
                 .textFieldStyle(.roundedBorder)
@@ -114,7 +122,7 @@ private struct GetFilesView: View {
             }
             HStack {
                 Button("Download from Steam") {
-                    Task { await model.downloadFromSteam() }
+                    Task { _ = await model.downloadFromSteam() }
                 }
                 .disabled(!model.canDownload)
                 if model.isPreparingDownload { ProgressView().controlSize(.small) }
