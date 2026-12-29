@@ -14,6 +14,13 @@ You need
    d. Next to "Generals Launcher" click Open Anyway, and confirm.
    After that it opens normally.
 
+   Or do it in Terminal instead. Unzip the download, open Terminal, paste these
+   lines and press Return. The second line tells macOS that you trust this app.
+
+mv ~/Downloads/'Generals Launcher'/'Generals Launcher.app' /Applications/
+xattr -dr com.apple.quarantine /Applications/'Generals Launcher.app'
+open /Applications/'Generals Launcher.app'
+
 2. FOLLOW THE SETUP GUIDE
    It opens with the app and walks you through downloading the game files with
    your own Steam account, and playing. You can turn it off there. To see it
@@ -23,8 +30,8 @@ IF SOMETHING GOES WRONG
   "Invalid Password"     Check the account name in the launcher, then click
                          Download from Steam and sign in again.
   "No subscription"      That Steam account does not own Zero Hour.
-  A game closes          Its log is in your Library folder, under
-                         Logs/Generals Launcher.
+  A game closes          To find its log, paste this into Terminal:
+                         open ~/Library/Logs/'Generals Launcher'
   A constant crackle     Known problem on some Macs. No fix yet.
 
 Online multiplayer is not included. Saves are in your Library folder, under

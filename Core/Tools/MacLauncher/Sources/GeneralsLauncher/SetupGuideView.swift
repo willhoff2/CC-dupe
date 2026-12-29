@@ -20,6 +20,7 @@ struct SetupGuideView: View {
                     }
                 }
             }
+            if let command = page.command { CopyableCommand(command: command) }
             Spacer(minLength: 0)
             Divider()
             Toggle("Don’t show this when the launcher opens", isOn: $model.hidesGuideAtLaunch)
@@ -40,10 +41,32 @@ struct SetupGuideView: View {
     }
 }
 
+private struct CopyableCommand: View {
+    let command: String
+
+    var body: some View {
+        HStack {
+            Text(command).font(.body.monospaced()).textSelection(.enabled)
+            Spacer()
+            Button("Copy") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(command, forType: .string)
+            }
+        }
+        .padding(8)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
 struct SetupGuidePage {
     let title: String
     let symbol: String
     let lines: [String]
+    /// A Terminal command that the last line introduces.
+    var command: String?
+
+    private static let privacySettings =
+        "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"
 
     static let all = [
         SetupGuidePage(title: "What you need", symbol: "checklist", lines: [
@@ -58,7 +81,7 @@ struct SetupGuidePage {
             "Type your Steam account name in the launcher. It is the name you sign in with, not your "
                 + "display name or email.",
             "Click **Download from Steam**. A Terminal window opens. If macOS blocks it, click "
-                + "**Open Anyway** in System Settings > Privacy & Security.",
+                + "**Open Anyway** in [Privacy & Security](\(privacySettings)).",
             "If it offers to install Rosetta, agree. Valve’s download tool needs it to start.",
         ]),
         SetupGuidePage(title: "Sign in to Steam", symbol: "lock", lines: [
@@ -72,9 +95,8 @@ struct SetupGuidePage {
             "Click **Generals** or **Zero Hour**. Quit a game with Command-Q.",
             "Online multiplayer is not included.",
             "If the intro looks wrong, turn on **Skip intro videos**.",
-            "If a game closes by itself, its log is in your Library folder, under "
-                + "Logs/Generals Launcher.",
             "To see this again, click **Setup Guide** in the launcher.",
-        ]),
+            "If a game closes by itself, paste this into Terminal to find its log:",
+        ], command: "open ~/Library/Logs/'Generals Launcher'"),
     ]
 }
